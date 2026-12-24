@@ -1,10 +1,10 @@
-export default async function handler(req, res) {
+const requestCounts = new Map();\nconst WINDOW_MS = 60_000;\nconst MAX_REQUESTS = 20;\n\nexport default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "الطريقة غير مدعومة." });
   }
 
-  if (!process.env.OPENAI_API_KEY) {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();\n  const now = Date.now();\n  const previous = requestCounts.get(ip);\n  if (previous && now - previous.startedAt < WINDOW_MS && previous.count >= MAX_REQUESTS) {\n    return res.status(429).json({ error: "طلبات كثيرة خلال وقت قصير. انتظر دقيقة ثم حاول مجدداً." });\n  }\n  if (!previous || now - previous.startedAt >= WINDOW_MS) requestCounts.set(ip, { startedAt: now, count: 1 });\n  else requestCounts.set(ip, { ...previous, count: previous.count + 1 });\n\n  if (!process.env.OPENAI_API_KEY) {
     return res.status(503).json({
       error: "لم يتم إعداد مفتاح الذكاء الاصطناعي على الخادم بعد."
     });
