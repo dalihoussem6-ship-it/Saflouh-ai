@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07111f">
+<title>SAFLOUH | مساعدك الذكي</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101e30;--line:#203750;--cyan:#42d9f5;--text:#eef8ff;--muted:#9db2c8}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#12304b 0,var(--bg) 48%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:22px 14px}
+main{width:min(100%,620px)}header{text-align:center;padding:18px 0 24px}.orb{width:112px;height:112px;border-radius:50%;margin:0 auto 16px;border:1px solid #42d9f5;display:grid;place-items:center;box-shadow:0 0 28px #42d9f555,inset 0 0 24px #42d9f522;background:radial-gradient(circle,#16415a,#081522 70%);font-size:42px;color:var(--cyan)}h1{letter-spacing:5px;margin:0;font-size:30px}header p,.hint{color:var(--muted);font-size:14px}.status{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:30px;padding:7px 13px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:#6bd49a}.panel{background:#0d1a2acc;border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:0 12px 40px #0003}.messages{height:300px;overflow:auto;display:flex;flex-direction:column;gap:12px}.msg{max-width:88%;padding:11px 14px;border-radius:16px;line-height:1.7;white-space:pre-wrap}.bot{align-self:flex-start;background:#142b40;border:1px solid #23445d}.user{align-self:flex-end;background:#123d51;border:1px solid #23647a}.controls{display:flex;gap:10px;align-items:center}.mic{width:62px;height:62px;border-radius:50%;border:1px solid var(--cyan);background:#10364a;color:var(--cyan);font-size:25px;cursor:pointer;flex-shrink:0}.mic.listening{background:#6b2330;border-color:#ff7184;color:white;box-shadow:0 0 24px #ff718455}input{min-width:0;flex:1;background:#081522;color:white;border:1px solid var(--line);border-radius:13px;padding:14px;font:inherit}button.send{border:0;border-radius:13px;padding:14px 18px;background:var(--cyan);color:#05202b;font-weight:700;font:inherit;cursor:pointer}button:disabled{opacity:.5}.hint{line-height:1.8;margin:12px 2px 0}.quick{display:flex;flex-wrap:wrap;gap:8px}.quick button{background:#10263a;border:1px solid var(--line);color:#d9efff;border-radius:20px;padding:8px 12px;cursor:pointer;font:inherit;font-size:13px}.foot{text-align:center;color:#71879d;font-size:12px;padding:10px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="orb" aria-hidden="true">✦</div>
+<h1>SAFLOUH</h1>
+<p>مساعدك الشخصي — يتحدث معك باللغة العربية</p>
+<div class="status"><span class="dot"></span><span id="status">جاهز للعمل</span></div>
+</header>
+<section class="panel">
+<div class="messages" id="messages" aria-live="polite">
+<div class="msg bot">مرحباً! أنا SAFLOUH. اضغط على الميكروفون وتحدث معي، أو اكتب رسالتك أدناه. هذه النسخة الأولية تعمل بأدوات الصوت المتاحة في متصفحك.</div>
+</div>
+</section>
+<section class="panel">
+<div class="controls">
+<button class="mic" id="mic" aria-label="ابدأ التحدث">🎙</button>
+<input id="input" type="text" placeholder="اكتب رسالتك هنا..." autocomplete="off">
+<button class="send" id="send">إرسال</button>
+</div>
+<p class="hint">للتحدث: اسمح للمتصفح باستخدام الميكروفون. قد يتطلب التعرف الصوتي اتصالاً بالإنترنت ومتصفحاً يدعمه.</p>
+</section>
+<section class="panel">
+<strong>جرّب أمراً:</strong>
+<div class="quick" style="margin-top:12px">
+<button data-command="السلام عليكم">السلام عليكم</button>
+<button data-command="كم الساعة؟">كم الساعة؟</button>
+<button data-command="ما تاريخ اليوم؟">التاريخ</button>
+<button data-command="عرّف بنفسك">من أنت؟</button>
+<button data-command="افتح يوتيوب">افتح يوتيوب</button>
+</div>
+</section>
+<div class="foot">SAFLOUH v0.1 · نموذج أولي تجريبي</div>
+</main>
+<script>
+const messages=document.getElementById('messages');
+const input=document.getElementById('input');
+const statusEl=document.getElementById('status');
+const mic=document.getElementById('mic');
+function addMessage(text,who){const el=document.createElement('div');el.className='msg '+who;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight}
+function speak(text){if(!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';u.rate=1;window.speechSynthesis.speak(u)}
+function reply(text){const q=text.trim().toLowerCase();let answer;
+if(/السلام عليكم|سلام/.test(q))answer='وعليكم السلام! أهلاً بك. كيف أستطيع مساعدتك؟';
+else if(/من أنت|عرف بنفسك|اسمك/.test(q))answer='أنا SAFLOUH، مساعدك الشخصي العربي. هذه نسختي التجريبية الأولى.';
+else if(/الساعة|وقت/.test(q))answer='الوقت الآن هو '+new Intl.DateTimeFormat('ar-TN',{hour:'2-digit',minute:'2-digit'}).format(new Date());
+else if(/التاريخ|اليوم|تاريخ/.test(q))answer='تاريخ اليوم هو '+new Intl.DateTimeFormat('ar-TN',{dateStyle:'full'}).format(new Date());
+else if(/افتح يوتيوب|youtube/.test(q)){answer='سأفتح يوتيوب في نافذة جديدة.';window.open('https://www.youtube.com/','_blank','noopener')}
+else if(/شكرا|شكراً/.test(q))answer='على الرحب والسعة! أنا هنا لمساعدتك.';
+else answer='سمعتك: '+text+'. ما زلت في نسختي الأولية، ولم يتم ربط نموذج ذكاء اصطناعي خارجي بي بعد.';
+addMessage(answer,'bot');speak(answer)}
+function send(){const t=input.value.trim();if(!t)return;addMessage(t,'user');input.value='';reply(t)}
+document.getElementById('send').addEventListener('click',send);
+input.addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+document.querySelectorAll('[data-command]').forEach(b=>b.addEventListener('click',()=>{input.value=b.dataset.command;send()}));
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SpeechRecognition){const recognition=new SpeechRecognition();recognition.lang='ar-TN';recognition.interimResults=false;recognition.maxAlternatives=1;
+recognition.onstart=()=>{mic.classList.add('listening');statusEl.textContent='أستمع إليك الآن...'};
+recognition.onend=()=>{mic.classList.remove('listening');statusEl.textContent='جاهز للعمل'};
+recognition.onerror=e=>{statusEl.textContent=e.error==='not-allowed'?'يرجى السماح بالميكروفون':'تعذر التقاط الصوت';};
+recognition.onresult=e=>{const t=e.results[0][0].transcript;input.value=t;send()};
+mic.addEventListener('click',()=>{try{recognition.start()}catch(e){statusEl.textContent='انتظر قليلاً ثم حاول مجدداً'}});
+}else{mic.disabled=true;statusEl.textContent='التعرف الصوتي غير مدعوم في هذا المتصفح';}
+</script>
+</body>
+</html>
