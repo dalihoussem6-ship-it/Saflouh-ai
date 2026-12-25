@@ -40,6 +40,7 @@ class MainActivity : Activity() {
             when (intent?.action) {
                 WakeWordService.ACTION_COMMAND -> {
                     val command = intent.getStringExtra(WakeWordService.EXTRA_COMMAND).orEmpty()
+                    if (tryOpenRequestedApp(command)) return
                     webView.evaluateJavascript("window.receiveNativeVoiceCommand && window.receiveNativeVoiceCommand(" + org.json.JSONObject.quote(command) + ")", null)
                 }
                 WakeWordService.ACTION_STATUS -> {
@@ -123,7 +124,12 @@ class MainActivity : Activity() {
         )
         setContentView(rootLayout)
         val filter = IntentFilter().apply { addAction(WakeWordService.ACTION_COMMAND); addAction(WakeWordService.ACTION_STATUS) }
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(wakeReceiver, filter, Context.RECEIVER_NOT_EXPORTED) else @Suppress("DEPRECATION") registerReceiver(wakeReceiver, filter)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(wakeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(wakeReceiver, filter)
+        }
 
         if (savedInstanceState == null) {
             webView.loadUrl("https://saflouh-ai.onrender.com/")
@@ -131,6 +137,29 @@ class MainActivity : Activity() {
             webView.restoreState(savedInstanceState)
             if (webView.url == null) webView.loadUrl("https://saflouh-ai.onrender.com/")
         }
+    }
+
+    private fun tryOpenRequestedApp(command: String): Boolean {
+        val text = command.lowercase()
+        val apps = listOf(
+            listOf("واتساب", "whatsapp") to "com.whatsapp",
+            listOf("يوتيوب", "youtube") to "com.google.android.youtube",
+            listOf("فيسبوك", "facebook") to "com.facebook.katana",
+            listOf("انستغرام", "instagram", "إنستغرام") to "com.instagram.android",
+            listOf("كروم", "chrome") to "com.android.chrome",
+            listOf("تيليغرام", "تلغرام", "telegram") to "org.telegram.messenger"
+        )
+        val match = apps.firstOrNull { pair -> pair.first.any { text.contains(it) } }
+        if (match != null && (text.contains("افتح") || text.contains("شغل") || text.contains("launch") || text.contains("open"))) {
+            val launch = packageManager.getLaunchIntentForPackage(match.second)
+            if (launch != null) {
+                startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            }
+            webView.evaluateJavascript("window.setNativeVoiceStatus && window.setNativeVoiceStatus('التطبيق غير مثبت أو لا يمكن فتحه')", null)
+            return true
+        }
+        return false
     }
 
     private inner class VoiceBridge {
