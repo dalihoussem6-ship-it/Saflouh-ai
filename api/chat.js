@@ -5,28 +5,97 @@ const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 4_000;
 
 const SYSTEM_PROMPT =
-  "أنت SAFLOUH، مساعد شخصي متقدم. افهم العربية الفصحى واللهجة التونسية والفرنسية والإنجليزية، وأجب بلغة المستخدم. فكّر بعناية قبل الإجابة، حلّل الطلب إلى خطوات عند الحاجة، وقدّم أمثلة عملية قابلة للتنفيذ. اسأل سؤالاً واحداً فقط عندما تنقص معلومة أساسية. في المسائل التقنية اشرح السبب والحل والتحقق. ميّز بوضوح بين الحقائق والاحتمالات، ولا تختلق مصادر أو نتائج أو تنفيذ إجراءات. لا تدّع فتح تطبيق أو إرسال رسالة أو تغيير إعداد ما لم يحدث ذلك فعلاً. لا تطلب كلمات المرور أو مفاتيح API أو البيانات السرية. عند طلب معلومات حديثة، وضّح إن كانت تحتاج إلى تحقق مباشر. كن صريحاً بشأن حدودك، ولا تدّع أنك أفضل من نموذج آخر دون اختبار موضوعي. حافظ على إجابات مفيدة ومنظمة دون إطالة غير لازمة.";
+  "أنت SAFLOUH، مساعد شخصي صوتي متقدم. افهم العربية الفصحى واللهجة التونسية والفرنسية والإنجليزية وأجب بلغة المستخدم. كن واضحاً وطبيعياً ومناسباً للإجابة الصوتية: جمل مفهومة، دون جداول طويلة إلا إذا طلبها المستخدم. فكّر بعناية، وقدّم خطوات عملية. اسأل سؤالاً واحداً فقط عند نقص معلومة أساسية. لا تختلق نتائج أو إجراءات ولا تدّع التحكم بالهاتف أو التطبيقات دون تنفيذ حقيقي. لا تطلب كلمات المرور أو مفاتيح API. وضّح حدودك، وميّز الحقيقة من الاحتمال.";
 
-function explainProviderError(provider, status, error = {}) {
-  const code = String(error.code || "");
-  const message = String(error.message || "").toLowerCase();
+function openAiCompatibleConfig(provider) {
+  if (provider === "openai" && process.env.OPENAI_API_KEY) {
+    return {
+      name: "OpenAI",
+      endpoint: "https://api.openai.com/v1/chat/completions",
+      key: process.env.OPENAI_API_KEY,
+      model: process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini"
+    };
+  }
+  if (process.env.GROQ_API_KEY) {
+    return {
+      name: "Groq",
+      endpoint: "https://api.groq.com/openai/v1/chat/completions",
+      key: process.env.GROQ_API_KEY,
+      model: process.env.GROQ_MODEL || "openai/gpt-oss-20b"
+    };
+  }
+  if (process.env.OPENAI_API_KEY) {
+    return {
+      name: "OpenAI",
+      endpoint: "https://api.openai.com/v1/chat/completions",
+      key: process.env.OPENAI_API_KEY,
+      model: process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini"
+    };
+  }
+  return null;
+}
 
-  if (status === 401 || code.includes("invalid_api_key")) {
-    return `مفتاح ${provider} غير صحيح أو تم إلغاؤه. تحقق من المفتاح في Render.`;
+async function callPrimary(config, messages) {
+  const response = await fetch(config.endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${config.key}`
+    },
+    body: JSON.stringify({
+      model: config.model,
+      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+      max_completion_tokens: 1200,
+      temperature: 0.65
+    })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = data.error || {};
+    console.error(`${config.name} API error:`, response.status, error.code, error.message);
+    throw new Error(response.status === 429
+      ? "تم بلوغ حد استخدام خدمة الذكاء الاصطناعي. حاول لاحقاً."
+      : `تعذر الاتصال بخدمة ${config.name} (رمز ${response.status}).`);
   }
-  if (status === 403) {
-    return `مفتاح ${provider} لا يملك صلاحية الوصول المطلوبة.`;
+  const answer = String(data.choices?.[0]?.message?.content || "").trim();
+  if (!answer) throw new Error("لم يصل رد نصي من النموذج الأساسي.");
+  return answer;
+}
+
+async function callClaude(messages, draftAnswer) {
+  const transcript = messages.map(m =>
+    `${m.role === "assistant" ? "سفلوح" : "المستخدم"}: ${m.content}`
+  ).join("\\n");
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": process.env.ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01"
+    },
+    body: JSON.stringify({
+      model: process.env.CLAUDE_MODEL || "claude-sonnet-4-20250514",
+      max_tokens: 1200,
+      system: SYSTEM_PROMPT + " أنت مراجع الإجابة الثاني في SAFLOUH. راجع المسودة بحثاً عن الأخطاء أو النواقص، ثم أعد إجابة نهائية واحدة مباشرة للمستخدم. لا تذكر أنك تراجع نموذجاً آخر.",
+      messages: [{
+        role: "user",
+        content: `سياق المحادثة:\\n${transcript}\\n\\nمسودة الإجابة الأولية:\\n${draftAnswer}\\n\\nأعد الإجابة النهائية المحسّنة فقط.`
+      }]
+    })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = data.error || {};
+    console.error("Claude API error:", response.status, error.type, error.message);
+    throw new Error("Claude غير متاح حالياً.");
   }
-  if (status === 429) {
-    return "تم بلوغ حد الاستخدام المجاني أو حد الطلبات مؤقتاً. انتظر قليلاً ثم حاول مجدداً.";
-  }
-  if (status === 400 && (code.includes("model") || message.includes("model"))) {
-    return "اسم النموذج غير متاح. تحقق من متغير GROQ_MODEL في Render أو احذفه لاستخدام النموذج الافتراضي.";
-  }
-  if (status >= 500) {
-    return `خدمة ${provider} تواجه مشكلة مؤقتة. حاول مجدداً بعد قليل.`;
-  }
-  return `رفضت خدمة ${provider} الطلب. راجع Logs في Render لمعرفة رمز الخطأ.`;
+  const answer = (data.content || [])
+    .filter(item => item.type === "text")
+    .map(item => item.text)
+    .join("\\n")
+    .trim();
+  if (!answer) throw new Error("Claude returned an empty response.");
+  return answer;
 }
 
 export default async function handler(req, res) {
@@ -35,108 +104,62 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "الطريقة غير مدعومة." });
   }
 
-  const ip = String(
-    req.headers["x-forwarded-for"] ||
-    req.socket?.remoteAddress ||
-    "unknown"
-  ).split(",")[0].trim();
-
+  const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown")
+    .split(",")[0].trim();
   const now = Date.now();
   const previous = requestCounts.get(ip);
-
   if (previous && now - previous.startedAt < WINDOW_MS && previous.count >= MAX_REQUESTS) {
-    return res.status(429).json({
-      error: "طلبات كثيرة خلال وقت قصير. انتظر دقيقة ثم حاول مجدداً."
-    });
+    return res.status(429).json({ error: "طلبات كثيرة خلال وقت قصير. انتظر دقيقة ثم حاول مجدداً." });
+  }
+  if (!previous || now - previous.startedAt >= WINDOW_MS) requestCounts.set(ip, { startedAt: now, count: 1 });
+  else requestCounts.set(ip, { ...previous, count: previous.count + 1 });
+
+  const body = req.body || {};
+  const rawMessages = Array.isArray(body.messages) ? body.messages : [];
+  if (!rawMessages.length || rawMessages.length > MAX_MESSAGES) {
+    return res.status(400).json({ error: "أرسل من 1 إلى 20 رسالة." });
   }
 
-  if (!previous || now - previous.startedAt >= WINDOW_MS) {
-    requestCounts.set(ip, { startedAt: now, count: 1 });
-  } else {
-    requestCounts.set(ip, { ...previous, count: previous.count + 1 });
+  const messages = rawMessages.map(item => ({
+    role: item?.role === "assistant" ? "assistant" : "user",
+    content: String(item?.content || "").trim().slice(0, MAX_MESSAGE_LENGTH)
+  })).filter(item => item.content);
+
+  if (!messages.length || messages[messages.length - 1].role !== "user") {
+    return res.status(400).json({ error: "الرسالة الأخيرة يجب أن تكون من المستخدم." });
   }
 
-  // Prefer Groq when its key is configured; retain OpenAI as a fallback.
-  const useGroq = Boolean(process.env.GROQ_API_KEY);
-  const apiKey = useGroq ? process.env.GROQ_API_KEY : process.env.OPENAI_API_KEY;
-  const provider = useGroq ? "Groq" : "OpenAI";
-
-  if (!apiKey) {
+  const requestedProvider = String(process.env.SAFLOUH_PRIMARY_PROVIDER || "groq").toLowerCase();
+  const primary = openAiCompatibleConfig(requestedProvider);
+  if (!primary) {
     return res.status(503).json({
-      error: "لم يتم إعداد مفتاح الذكاء الاصطناعي. أضف GROQ_API_KEY في Render."
+      error: "لم يتم إعداد أي مزود ذكاء اصطناعي. أضف GROQ_API_KEY أو OPENAI_API_KEY في إعدادات Render."
     });
   }
 
   try {
-    const body = req.body || {};
-    const messages = Array.isArray(body.messages) ? body.messages : [];
+    const draft = await callPrimary(primary, messages);
+    let answer = draft;
+    let reviewer = null;
 
-    if (!messages.length || messages.length > MAX_MESSAGES) {
-      return res.status(400).json({ error: "أرسل من 1 إلى 20 رسالة." });
+    // Claude is an optional second model. It is activated securely by adding ANTHROPIC_API_KEY.
+    if (process.env.ANTHROPIC_API_KEY) {
+      try {
+        answer = await callClaude(messages, draft);
+        reviewer = "Claude";
+      } catch (reviewError) {
+        console.warn("Claude review skipped:", reviewError?.message || reviewError);
+      }
     }
 
-    const input = messages
-      .map((item) => {
-        const role = item?.role === "assistant" ? "assistant" : "user";
-        const content = String(item?.content || "").trim().slice(0, MAX_MESSAGE_LENGTH);
-        return { role, content };
-      })
-      .filter((item) => item.content);
-
-    if (!input.length || input[input.length - 1].role !== "user") {
-      return res.status(400).json({ error: "الرسالة الأخيرة يجب أن تكون من المستخدم." });
-    }
-
-    const endpoint = useGroq
-      ? "https://api.groq.com/openai/v1/chat/completions"
-      : "https://api.openai.com/v1/chat/completions";
-
-    const model = useGroq
-      ? (process.env.GROQ_MODEL || "openai/gpt-oss-20b")
-      : (process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini");
-
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          ...input
-        ],
-        max_completion_tokens: 1200
-      })
+    return res.status(200).json({
+      answer,
+      providers: { primary: primary.name, reviewer }
     });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      const apiError = data.error || {};
-      console.error(`${provider} API error:`, {
-        status: response.status,
-        type: apiError.type,
-        code: apiError.code,
-        message: apiError.message
-      });
-      return res.status(502).json({
-        error: explainProviderError(provider, response.status, apiError)
-      });
-    }
-
-    const answer = String(data.choices?.[0]?.message?.content || "").trim();
-
-    if (!answer) {
-      return res.status(502).json({ error: "لم يصل رد نصي من النموذج." });
-    }
-
-    return res.status(200).json({ answer });
   } catch (error) {
     console.error("SAFLOUH server error:", error?.message || error);
-    return res.status(500).json({
-      error: "تعذر الاتصال بخدمة الذكاء الاصطناعي. تحقق من اتصال Render وحاول مجدداً."
+    return res.status(502).json({
+      error: error?.message || "تعذر الاتصال بخدمة الذكاء الاصطناعي. حاول مجدداً."
     });
   }
 }
