@@ -27,6 +27,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Keep the Android debug signing key between builds so future APKs can update in place.
+      - name: Restore stable Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: ${{ runner.os }}-saflouh-debug-signing-v1
+
       - name: Install Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
