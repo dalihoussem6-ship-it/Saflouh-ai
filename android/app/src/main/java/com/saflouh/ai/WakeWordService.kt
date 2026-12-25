@@ -11,7 +11,6 @@ import android.os.IBinder
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import androidx.core.app.NotificationCompat
 import java.util.Locale
 
 class WakeWordService : Service() {
@@ -87,14 +86,14 @@ class WakeWordService : Service() {
         }, 900)
     }
 
-    private fun buildNotification(): Notification =
-        NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+    private fun buildNotification(): Notification {
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+        return builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("SAFLOUH AI — الاستماع الصوتي")
-            .setContentText("يستمع لاسم $assistantName. اضغط لإيقافه من التطبيق.")
+            .setContentText("يستمع لاسم $assistantName. أوقفه من إعدادات التطبيق.")
             .setOngoing(true)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
+    }
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
