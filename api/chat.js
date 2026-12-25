@@ -65,7 +65,7 @@ async function callPrimary(config, messages) {
 async function callClaude(messages, draftAnswer) {
   const transcript = messages.map(m =>
     `${m.role === "assistant" ? "سفلوح" : "المستخدم"}: ${m.content}`
-  ).join("\\n");
+  ).join("\n");
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -79,7 +79,7 @@ async function callClaude(messages, draftAnswer) {
       system: SYSTEM_PROMPT + " أنت مراجع الإجابة الثاني في SAFLOUH. راجع المسودة بحثاً عن الأخطاء أو النواقص، ثم أعد إجابة نهائية واحدة مباشرة للمستخدم. لا تذكر أنك تراجع نموذجاً آخر.",
       messages: [{
         role: "user",
-        content: `سياق المحادثة:\\n${transcript}\\n\\nمسودة الإجابة الأولية:\\n${draftAnswer}\\n\\nأعد الإجابة النهائية المحسّنة فقط.`
+        content: `سياق المحادثة:\n${transcript}\n\nمسودة الإجابة الأولية:\n${draftAnswer}\n\nأعد الإجابة النهائية المحسّنة فقط.`
       }]
     })
   });
@@ -92,7 +92,7 @@ async function callClaude(messages, draftAnswer) {
   const answer = (data.content || [])
     .filter(item => item.type === "text")
     .map(item => item.text)
-    .join("\\n")
+    .join("\n")
     .trim();
   if (!answer) throw new Error("Claude returned an empty response.");
   return answer;
