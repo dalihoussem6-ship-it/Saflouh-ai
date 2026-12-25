@@ -3,6 +3,12 @@ package com.saflouh.ai
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.content.Context
+import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.os.Build
+import android.webkit.JavascriptInterface
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -28,6 +34,21 @@ class MainActivity : Activity() {
     private var pendingPermissionRequest: PermissionRequest? = null
     private val appHost = "saflouh-ai.onrender.com"
     private val audioRequestCode = 4102
+    private var wakeServiceRequested = false
+    private val wakeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                WakeWordService.ACTION_COMMAND -> {
+                    val command = intent.getStringExtra(WakeWordService.EXTRA_COMMAND).orEmpty()
+                    webView.evaluateJavascript("window.receiveNativeVoiceCommand && window.receiveNativeVoiceCommand(" + org.json.JSONObject.quote(command) + ")", null)
+                }
+                WakeWordService.ACTION_STATUS -> {
+                    val status = intent.getStringExtra(WakeWordService.EXTRA_STATUS).orEmpty()
+                    webView.evaluateJavascript("window.setNativeVoiceStatus && window.setNativeVoiceStatus(" + org.json.JSONObject.quote(status) + ")", null)
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +72,7 @@ class MainActivity : Activity() {
         webView.settings.mediaPlaybackRequiresUserGesture = true
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = false
+        webView.addJavascriptInterface(VoiceBridge(), "SaflouhVoice")
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -100,6 +122,8 @@ class MainActivity : Activity() {
             )
         )
         setContentView(rootLayout)
+        val filter = IntentFilter().apply { addAction(WakeWordService.ACTION_COMMAND); addAction(WakeWordService.ACTION_STATUS) }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(wakeReceiver, filter, Context.RECEIVER_NOT_EXPORTED) else @Suppress("DEPRECATION") registerReceiver(wakeReceiver, filter)
 
         if (savedInstanceState == null) {
             webView.loadUrl("https://saflouh-ai.onrender.com/")
@@ -107,6 +131,22 @@ class MainActivity : Activity() {
             webView.restoreState(savedInstanceState)
             if (webView.url == null) webView.loadUrl("https://saflouh-ai.onrender.com/")
         }
+    }
+
+    private inner class VoiceBridge {
+        @JavascriptInterface fun startWake(name: String) {
+            runOnUiThread {
+                val cleanName = name.trim().take(24).ifBlank { "سفلوح" }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    wakeServiceRequested = true
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), audioRequestCode)
+                    return@runOnUiThread
+                }
+                val serviceIntent = Intent(this@MainActivity, WakeWordService::class.java).apply { action = WakeWordService.ACTION_START; putExtra(WakeWordService.EXTRA_NAME, cleanName) }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
+            }
+        }
+        @JavascriptInterface fun stopWake() { stopService(Intent(this@MainActivity, WakeWordService::class.java)) }
     }
 
     private fun createSplashView(): View {
