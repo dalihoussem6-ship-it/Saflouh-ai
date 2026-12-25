@@ -8,12 +8,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // Separate application ID lets SAFLOUH 15 coexist with the installed v14.
-        applicationId = "com.saflouh.ai.v16"
+        // Separate application ID lets SAFLOUH 17 install alongside earlier test builds.
+        applicationId = "com.saflouh.ai.v17"
         minSdk = 23
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.6.0"
+        versionCode = 17
+        versionName = "1.7.0"
     }
 
     buildTypes {
