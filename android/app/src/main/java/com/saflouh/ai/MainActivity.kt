@@ -220,7 +220,10 @@ class MainActivity : Activity() {
             runOnUiThread {
                 val engine = textToSpeech
                 if (result == TextToSpeech.SUCCESS && engine != null) {
-                    var language = engine.setLanguage(Locale("ar"))
+                    var language = engine.setLanguage(Locale("ar", "TN"))
+                    if (language < TextToSpeech.LANG_AVAILABLE) {
+                        language = engine.setLanguage(Locale("ar"))
+                    }
                     if (language < TextToSpeech.LANG_AVAILABLE) {
                         language = engine.setLanguage(Locale("ar", "SA"))
                     }
@@ -273,7 +276,21 @@ class MainActivity : Activity() {
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
                 override fun onError(error: Int) {
-                    webView.evaluateJavascript("window.receiveNativeSpeechError && window.receiveNativeSpeechError(" + org.json.JSONObject.quote(error.toString()) + ")", null)
+                    val reason = when (error) {
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "permission"
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
+                        SpeechRecognizer.ERROR_NO_MATCH -> "empty"
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+                        SpeechRecognizer.ERROR_TOO_MANY_REQUESTS,
+                        SpeechRecognizer.ERROR_CLIENT -> "busy"
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+                        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "unavailable"
+                        SpeechRecognizer.ERROR_NETWORK,
+                        SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                        SpeechRecognizer.ERROR_SERVER -> "recognition"
+                        else -> "recognition"
+                    }
+                    webView.evaluateJavascript("window.receiveNativeSpeechError && window.receiveNativeSpeechError(" + org.json.JSONObject.quote(reason) + ")", null)
                     stopNativeListening()
                 }
                 override fun onResults(results: Bundle?) {
@@ -291,8 +308,8 @@ class MainActivity : Activity() {
             })
             val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-TN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-TN")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
