@@ -14,6 +14,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.View
 import android.webkit.PermissionRequest
@@ -35,6 +38,8 @@ class MainActivity : Activity() {
     private val appHost = "saflouh-ai.onrender.com"
     private val audioRequestCode = 4102
     private var wakeServiceRequested = false
+    private var pendingNativeListen = false
+    private var singleRecognizer: SpeechRecognizer? = null
     private val wakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -176,6 +181,74 @@ class MainActivity : Activity() {
             }
         }
         @JavascriptInterface fun stopWake() { stopService(Intent(this@MainActivity, WakeWordService::class.java)) }
+        @JavascriptInterface fun startListening() {
+            runOnUiThread {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    pendingNativeListen = true
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), audioRequestCode)
+                } else {
+                    startNativeListening()
+                }
+            }
+        }
+        @JavascriptInterface fun stopListening() {
+            runOnUiThread { stopNativeListening() }
+        }
+    }
+
+    private fun startNativeListening() {
+        stopService(Intent(this, WakeWordService::class.java))
+        stopNativeListening()
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            webView.evaluateJavascript("window.receiveNativeSpeechError && window.receiveNativeSpeechError('unavailable')", null)
+            return
+        }
+        try {
+            singleRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            singleRecognizer?.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    webView.evaluateJavascript("window.setNativeVoiceStatus && window.setNativeVoiceStatus('أستمع إليك الآن...')", null)
+                }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onError(error: Int) {
+                    webView.evaluateJavascript("window.receiveNativeSpeechError && window.receiveNativeSpeechError('recognition')", null)
+                    stopNativeListening()
+                }
+                override fun onResults(results: Bundle?) {
+                    val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                    if (heard.isNotBlank()) {
+                        val safeText = org.json.JSONObject.quote(heard)
+                        webView.evaluateJavascript("window.receiveNativeSpeechResult && window.receiveNativeSpeechResult($safeText)", null)
+                    } else {
+                        webView.evaluateJavascript("window.receiveNativeSpeechError && window.receiveNativeSpeechError('empty')", null)
+                    }
+                    stopNativeListening()
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-TN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-TN")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            singleRecognizer?.startListening(request)
+        } catch (_: Exception) {
+            stopNativeListening()
+            webView.evaluateJavascript("window.receiveNativeSpeechError && window.receiveNativeSpeechError('start')", null)
+        }
+    }
+
+    private fun stopNativeListening() {
+        val active = singleRecognizer ?: return
+        singleRecognizer = null
+        runCatching { active.cancel() }
+        runCatching { active.destroy() }
     }
 
     private fun createSplashView(): View {
@@ -269,6 +342,10 @@ class MainActivity : Activity() {
             val request = pendingPermissionRequest
             pendingPermissionRequest = null
             if (granted) {
+                if (pendingNativeListen) {
+                    pendingNativeListen = false
+                    startNativeListening()
+                }
                 request?.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
                 if (wakeServiceRequested) {
                     wakeServiceRequested = false
@@ -279,6 +356,8 @@ class MainActivity : Activity() {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
                 }
             } else {
+                pendingNativeListen = false
+                webView.evaluateJavascript("window.receiveNativeSpeechError && window.receiveNativeSpeechError('permission')", null)
                 wakeServiceRequested = false
                 request?.deny()
             }
@@ -296,6 +375,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        stopNativeListening()
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
