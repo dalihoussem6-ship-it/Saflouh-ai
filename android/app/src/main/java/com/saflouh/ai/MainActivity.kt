@@ -3,7 +3,9 @@ package com.saflouh.ai
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -33,7 +35,14 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(7, 17, 31)
 
         rootLayout = FrameLayout(this)
-        rootLayout.setBackgroundColor(Color.rgb(7, 17, 31))
+        rootLayout.setBackgroundColor(Color.rgb(3, 9, 20))
+        rootLayout.addView(
+            CyberGridView(this),
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
 
         webView = WebView(this)
         webView.setBackgroundColor(Color.rgb(7, 17, 31))
@@ -104,7 +113,7 @@ class MainActivity : Activity() {
         val background = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(7, 17, 31))
+            setBackgroundColor(Color.TRANSPARENT)
             setPadding(32, 32, 32, 32)
         }
 
@@ -147,6 +156,39 @@ class MainActivity : Activity() {
         )
 
         return background
+    }
+
+
+    private inner class CyberGridView(context: android.content.Context) : View(context) {
+        private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(24, 66, 217, 245)
+            strokeWidth = 1f
+        }
+        private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = Color.argb(42, 66, 217, 245)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val step = 34f * resources.displayMetrics.density
+            var x = 0f
+            while (x <= width) {
+                canvas.drawLine(x, 0f, x, height.toFloat(), gridPaint)
+                x += step
+            }
+            var y = 0f
+            while (y <= height) {
+                canvas.drawLine(0f, y, width.toFloat(), y, gridPaint)
+                y += step
+            }
+            val cx = width / 2f
+            val cy = height * 0.43f
+            val radius = width * 0.34f
+            canvas.drawCircle(cx, cy, radius, glowPaint)
+            canvas.drawCircle(cx, cy, radius * 0.78f, glowPaint)
+        }
     }
 
     private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
