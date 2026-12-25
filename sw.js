@@ -1,4 +1,4 @@
-const CACHE_NAME = "saflouh-shell-v1";
+const CACHE_NAME = "saflouh-shell-v14";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/icons/icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
