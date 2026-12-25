@@ -9,11 +9,11 @@ android {
 
     defaultConfig {
         // Separate application ID lets SAFLOUH 15 coexist with the installed v14.
-        applicationId = "com.saflouh.ai.v16"
+        applicationId = "com.saflouh.ai.v18"
         minSdk = 23
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.6.0"
+        versionCode = 18
+        versionName = "1.8.0"
     }
 
     buildTypes {
