@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "SAFLOUH AI",
+  "short_name": "SAFLOUH",
+  "description": "مساعدك الشخصي الذكي باللغة العربية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
