@@ -265,11 +265,21 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == audioRequestCode) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             val request = pendingPermissionRequest
             pendingPermissionRequest = null
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (granted) {
                 request?.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                if (wakeServiceRequested) {
+                    wakeServiceRequested = false
+                    val serviceIntent = Intent(this, WakeWordService::class.java).apply {
+                        action = WakeWordService.ACTION_START
+                        putExtra(WakeWordService.EXTRA_NAME, "سفلوح")
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
+                }
             } else {
+                wakeServiceRequested = false
                 request?.deny()
             }
         }
