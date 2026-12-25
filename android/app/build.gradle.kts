@@ -8,7 +8,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.saflouh.ai"
+        // Separate application ID lets SAFLOUH 15 coexist with the installed v14.
+        applicationId = "com.saflouh.ai.v15"
         minSdk = 23
         targetSdk = 35
         versionCode = 15
