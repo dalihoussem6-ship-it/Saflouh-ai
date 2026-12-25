@@ -17,6 +17,9 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
 import android.view.Gravity
 import android.view.View
 import android.webkit.PermissionRequest
@@ -40,6 +43,8 @@ class MainActivity : Activity() {
     private var wakeServiceRequested = false
     private var pendingNativeListen = false
     private var singleRecognizer: SpeechRecognizer? = null
+    private var textToSpeech: TextToSpeech? = null
+    private var textToSpeechReady = false
     private val wakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -79,6 +84,7 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = false
         webView.settings.allowContentAccess = false
         webView.addJavascriptInterface(VoiceBridge(), "SaflouhVoice")
+        initializeTextToSpeech()
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -194,6 +200,59 @@ class MainActivity : Activity() {
         @JavascriptInterface fun stopListening() {
             runOnUiThread { stopNativeListening() }
         }
+        @JavascriptInterface fun speak(text: String) {
+            runOnUiThread {
+                val engine = textToSpeech
+                if (!textToSpeechReady || engine == null) {
+                    webView.evaluateJavascript("window.nativeSpeechOutputUnavailable && window.nativeSpeechOutputUnavailable()", null)
+                } else {
+                    engine.speak(text.take(3500), TextToSpeech.QUEUE_FLUSH, null, "saflouh_reply")
+                }
+            }
+        }
+        @JavascriptInterface fun stopSpeaking() {
+            runOnUiThread { textToSpeech?.stop() }
+        }
+    }
+
+    private fun initializeTextToSpeech() {
+        textToSpeech = TextToSpeech(this) { result ->
+            runOnUiThread {
+                val engine = textToSpeech
+                if (result == TextToSpeech.SUCCESS && engine != null) {
+                    var language = engine.setLanguage(Locale("ar"))
+                    if (language < TextToSpeech.LANG_AVAILABLE) {
+                        language = engine.setLanguage(Locale("ar", "SA"))
+                    }
+                    textToSpeechReady = language >= TextToSpeech.LANG_AVAILABLE
+                    engine.setSpeechRate(0.94f)
+                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) {
+                            runOnUiThread {
+                                if (::webView.isInitialized) webView.evaluateJavascript("window.nativeSpeechOutputStarted && window.nativeSpeechOutputStarted()", null)
+                            }
+                        }
+                        override fun onDone(utteranceId: String?) {
+                            runOnUiThread {
+                                if (::webView.isInitialized) webView.evaluateJavascript("window.nativeSpeechOutputFinished && window.nativeSpeechOutputFinished()", null)
+                            }
+                        }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) {
+                            runOnUiThread {
+                                if (::webView.isInitialized) webView.evaluateJavascript("window.nativeSpeechOutputUnavailable && window.nativeSpeechOutputUnavailable()", null)
+                            }
+                        }
+                    })
+                    if (!textToSpeechReady && ::webView.isInitialized) {
+                        webView.evaluateJavascript("window.nativeSpeechOutputUnavailable && window.nativeSpeechOutputUnavailable()", null)
+                    }
+                } else {
+                    textToSpeechReady = false
+                    if (::webView.isInitialized) webView.evaluateJavascript("window.nativeSpeechOutputUnavailable && window.nativeSpeechOutputUnavailable()", null)
+                }
+            }
+        }
     }
 
     private fun startNativeListening() {
@@ -214,7 +273,7 @@ class MainActivity : Activity() {
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
                 override fun onError(error: Int) {
-                    webView.evaluateJavascript("window.receiveNativeSpeechError && window.receiveNativeSpeechError('recognition')", null)
+                    webView.evaluateJavascript("window.receiveNativeSpeechError && window.receiveNativeSpeechError(error.toString())", null)
                     stopNativeListening()
                 }
                 override fun onResults(results: Bundle?) {
@@ -232,8 +291,8 @@ class MainActivity : Activity() {
             })
             val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-TN")
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar-TN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ar")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
@@ -376,6 +435,10 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         stopNativeListening()
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
+        textToSpeechReady = false
         if (::webView.isInitialized) webView.destroy()
         super.onDestroy()
     }
