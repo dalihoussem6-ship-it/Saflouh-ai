@@ -4,26 +4,29 @@ const MAX_REQUESTS = 20;
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 4_000;
 
-function explainOpenAIError(status, error = {}) {
+const SYSTEM_PROMPT =
+  "أنت SAFLOUH، مساعد شخصي ذكي يتحدث العربية ويفهم اللهجة التونسية. أجب بلغة واضحة وودودة، وكن عملياً ومختصراً عند الحاجة. لا تدّع تنفيذ إجراءات على الهاتف أو الإنترنت ما لم تكن قد نُفذت فعلاً. لا تطلب كلمات المرور أو مفاتيح API. إذا لم تعرف شيئاً فقل ذلك بوضوح.";
+
+function explainProviderError(provider, status, error = {}) {
   const code = String(error.code || "");
-  const type = String(error.type || "");
+  const message = String(error.message || "").toLowerCase();
 
   if (status === 401 || code.includes("invalid_api_key")) {
-    return "مفتاح OpenAI غير صحيح أو تم إلغاؤه. أنشئ مفتاحاً جديداً وضعه في Render.";
+    return `مفتاح ${provider} غير صحيح أو تم إلغاؤه. تحقق من المفتاح في Render.`;
   }
   if (status === 403) {
-    return "مفتاح API لا يملك صلاحية الوصول المطلوبة. تحقق من إعدادات مشروع OpenAI.";
+    return `مفتاح ${provider} لا يملك صلاحية الوصول المطلوبة.`;
   }
-  if (status === 429 || code.includes("insufficient_quota")) {
-    return "رصيد API غير كافٍ أو تم تجاوز حد الاستخدام. تحقق من الفوترة وحدود الاستخدام في OpenAI.";
+  if (status === 429) {
+    return "تم بلوغ حد الاستخدام المجاني أو حد الطلبات مؤقتاً. انتظر قليلاً ثم حاول مجدداً.";
   }
-  if (status === 400 && (code.includes("model") || type.includes("model"))) {
-    return "اسم النموذج غير متاح لهذا المفتاح. تحقق من OPENAI_MODEL في Render أو احذف المتغير لاستخدام النموذج الافتراضي.";
+  if (status === 400 && (code.includes("model") || message.includes("model"))) {
+    return "اسم النموذج غير متاح. تحقق من متغير GROQ_MODEL في Render أو احذفه لاستخدام النموذج الافتراضي.";
   }
   if (status >= 500) {
-    return "خدمة OpenAI تواجه مشكلة مؤقتة. حاول مجدداً بعد قليل.";
+    return `خدمة ${provider} تواجه مشكلة مؤقتة. حاول مجدداً بعد قليل.`;
   }
-  return "رفضت OpenAI الطلب. راجع سجل Logs في Render لمعرفة رمز الخطأ.";
+  return `رفضت خدمة ${provider} الطلب. راجع Logs في Render لمعرفة رمز الخطأ.`;
 }
 
 export default async function handler(req, res) {
@@ -53,9 +56,14 @@ export default async function handler(req, res) {
     requestCounts.set(ip, { ...previous, count: previous.count + 1 });
   }
 
-  if (!process.env.OPENAI_API_KEY) {
+  // Prefer Groq when its key is configured; retain OpenAI as a fallback.
+  const useGroq = Boolean(process.env.GROQ_API_KEY);
+  const apiKey = useGroq ? process.env.GROQ_API_KEY : process.env.OPENAI_API_KEY;
+  const provider = useGroq ? "Groq" : "OpenAI";
+
+  if (!apiKey) {
     return res.status(503).json({
-      error: "لم يتم إعداد مفتاح الذكاء الاصطناعي على الخادم. تحقق من OPENAI_API_KEY في Render."
+      error: "لم يتم إعداد مفتاح الذكاء الاصطناعي. أضف GROQ_API_KEY في Render."
     });
   }
 
@@ -79,18 +87,27 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "الرسالة الأخيرة يجب أن تكون من المستخدم." });
     }
 
-    const response = await fetch("https://api.openai.com/v1/responses", {
+    const endpoint = useGroq
+      ? "https://api.groq.com/openai/v1/chat/completions"
+      : "https://api.openai.com/v1/chat/completions";
+
+    const model = useGroq
+      ? (process.env.GROQ_MODEL || "openai/gpt-oss-20b")
+      : (process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini");
+
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`
+        "Authorization": `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-6.3-astra",
-        instructions:
-          "أنت SAFLOUH، مساعد شخصي ذكي يتحدث العربية ويفهم اللهجة التونسية. أجب بلغة واضحة وودودة، وكن عملياً ومختصراً عند الحاجة. لا تدّع تنفيذ إجراءات على الهاتف أو الإنترنت ما لم تكن قد نُفذت فعلاً. لا تطلب كلمات المرور أو مفاتيح API. إذا لم تعرف شيئاً فقل ذلك بوضوح.",
-        input,
-        max_output_tokens: 700
+        model,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          ...input
+        ],
+        max_completion_tokens: 700
       })
     });
 
@@ -98,24 +115,18 @@ export default async function handler(req, res) {
 
     if (!response.ok) {
       const apiError = data.error || {};
-      console.error("OpenAI API error:", {
+      console.error(`${provider} API error:`, {
         status: response.status,
         type: apiError.type,
         code: apiError.code,
         message: apiError.message
       });
       return res.status(502).json({
-        error: explainOpenAIError(response.status, apiError)
+        error: explainProviderError(provider, response.status, apiError)
       });
     }
 
-    const answer = (data.output || [])
-      .filter((item) => item.type === "message")
-      .flatMap((item) => item.content || [])
-      .filter((item) => item.type === "output_text")
-      .map((item) => item.text)
-      .join("\n")
-      .trim();
+    const answer = String(data.choices?.[0]?.message?.content || "").trim();
 
     if (!answer) {
       return res.status(502).json({ error: "لم يصل رد نصي من النموذج." });
@@ -125,7 +136,7 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error("SAFLOUH server error:", error?.message || error);
     return res.status(500).json({
-      error: "تعذر الاتصال بخادم OpenAI. تحقق من اتصال Render وحاول مجدداً."
+      error: "تعذر الاتصال بخدمة الذكاء الاصطناعي. تحقق من اتصال Render وحاول مجدداً."
     });
   }
 }
