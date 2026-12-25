@@ -273,7 +273,7 @@ class MainActivity : Activity() {
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
                 override fun onError(error: Int) {
-                    webView.evaluateJavascript("window.receiveNativeSpeechError && window.receiveNativeSpeechError(error.toString())", null)
+                    webView.evaluateJavascript("window.receiveNativeSpeechError && window.receiveNativeSpeechError(" + org.json.JSONObject.quote(error.toString()) + ")", null)
                     stopNativeListening()
                 }
                 override fun onResults(results: Bundle?) {
