@@ -1,4 +1,5 @@
 name: Build SAFLOUH Android APK
+# Android SDK is installed explicitly to avoid runner setup-action mismatch.
 
 on:
   workflow_dispatch:
