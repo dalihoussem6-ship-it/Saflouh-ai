@@ -138,7 +138,24 @@ export default async function handler(req, res) {
   }
 
   try {
-    const draft = await callPrimary(primary, messages);
+    let activePrimary = primary;
+    let draft;
+    try {
+      draft = await callPrimary(activePrimary, messages);
+    } catch (primaryError) {
+      if (activePrimary.name === "OpenAI" && process.env.GROQ_API_KEY) {
+        console.warn("OpenAI unavailable; falling back to Groq:", primaryError?.message || primaryError);
+        activePrimary = {
+          name: "Groq",
+          endpoint: "https://api.groq.com/openai/v1/chat/completions",
+          key: process.env.GROQ_API_KEY,
+          model: process.env.GROQ_MODEL || "openai/gpt-oss-20b"
+        };
+        draft = await callPrimary(activePrimary, messages);
+      } else {
+        throw primaryError;
+      }
+    }
     let answer = draft;
     let reviewer = null;
 
@@ -154,7 +171,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       answer,
-      providers: { primary: primary.name, reviewer }
+      providers: { primary: activePrimary.name, reviewer }
     });
   } catch (error) {
     console.error("SAFLOUH server error:", error?.message || error);
