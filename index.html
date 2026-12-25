@@ -2,14 +2,19 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07111f">
-<meta name="description" content="SAFLOUH مساعدك الشخصي الذكي باللغة العربية والصوت.">
-<title>SAFLOUH | مساعدك الذكي</title>
+<meta name="description" content="SAFLOUH AI — مساعدك الشخصي الذكي باللغة العربية والصوت.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<title>SAFLOUH AI | مساعدك الذكي</title>
 <style>
 :root{color-scheme:dark;--bg:#07111f;--panel:#101e30;--line:#203750;--cyan:#42d9f5;--text:#eef8ff;--muted:#9db2c8}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#12304b 0,var(--bg) 48%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:18px 12px}
-main{width:min(100%,650px)}header{text-align:center;padding:16px 0 22px}.orb{width:104px;height:104px;border-radius:50%;margin:0 auto 14px;border:1px solid var(--cyan);display:grid;place-items:center;box-shadow:0 0 28px #42d9f555,inset 0 0 24px #42d9f522;background:radial-gradient(circle,#16415a,#081522 70%);font-size:40px;color:var(--cyan)}h1{letter-spacing:5px;margin:0;font-size:29px}header p,.hint{color:var(--muted);font-size:14px}.status{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:30px;padding:7px 13px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:#6bd49a}.panel{background:#0d1a2acc;border:1px solid var(--line);border-radius:20px;padding:15px;margin-bottom:13px;box-shadow:0 12px 40px #0003}.messages{height:min(38vh,340px);min-height:230px;overflow:auto;display:flex;flex-direction:column;gap:12px}.msg{max-width:90%;padding:11px 14px;border-radius:16px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}.bot{align-self:flex-start;background:#142b40;border:1px solid #23445d}.user{align-self:flex-end;background:#123d51;border:1px solid #23647a}.controls{display:flex;gap:9px;align-items:center}.mic{width:58px;height:58px;border-radius:50%;border:1px solid var(--cyan);background:#10364a;color:var(--cyan);font-size:24px;cursor:pointer;flex-shrink:0}.mic.listening{background:#6b2330;border-color:#ff7184;color:white;box-shadow:0 0 24px #ff718455}input{min-width:0;flex:1;background:#081522;color:white;border:1px solid var(--line);border-radius:13px;padding:13px;font:inherit}button.send{border:0;border-radius:13px;padding:13px 15px;background:var(--cyan);color:#05202b;font-weight:700;font:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.hint{line-height:1.8;margin:11px 2px 0}.quick{display:flex;flex-wrap:wrap;gap:8px}.quick button{background:#10263a;border:1px solid var(--line);color:#d9efff;border-radius:20px;padding:8px 12px;cursor:pointer;font:inherit;font-size:13px}.settings{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13px}.settings label{display:flex;gap:6px;align-items:center}.settings select{background:#081522;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit;max-width:100%}.foot{text-align:center;color:#71879d;font-size:12px;padding:10px}.typing{opacity:.75}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#12304b 0,var(--bg) 48%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:18px 12px calc(18px + env(safe-area-inset-bottom))}
+main{width:min(100%,650px)}header{text-align:center;padding:16px 0 22px}.orb{width:104px;height:104px;border-radius:50%;margin:0 auto 14px;border:1px solid var(--cyan);display:grid;place-items:center;box-shadow:0 0 28px #42d9f555,inset 0 0 24px #42d9f522;background:radial-gradient(circle,#16415a,#081522 70%);font-size:40px;color:var(--cyan)}h1{letter-spacing:5px;margin:0;font-size:29px}header p,.hint{color:var(--muted);font-size:14px}.status{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:30px;padding:7px 13px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:#6bd49a}.panel{background:#0d1a2acc;border:1px solid var(--line);border-radius:20px;padding:15px;margin-bottom:13px;box-shadow:0 12px 40px #0003}.messages{height:min(38vh,340px);min-height:230px;overflow:auto;display:flex;flex-direction:column;gap:12px}.msg{max-width:90%;padding:11px 14px;border-radius:16px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}.bot{align-self:flex-start;background:#142b40;border:1px solid #23445d}.user{align-self:flex-end;background:#123d51;border:1px solid #23647a}.controls{display:flex;gap:9px;align-items:center}.mic{width:58px;height:58px;border-radius:50%;border:1px solid var(--cyan);background:#10364a;color:var(--cyan);font-size:24px;cursor:pointer;flex-shrink:0}.mic.listening{background:#6b2330;border-color:#ff7184;color:white;box-shadow:0 0 24px #ff718455}input[type=text]{min-width:0;flex:1;background:#081522;color:white;border:1px solid var(--line);border-radius:13px;padding:13px;font:inherit}button.send,.install{border:0;border-radius:13px;padding:13px 15px;background:var(--cyan);color:#05202b;font-weight:700;font:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.hint{line-height:1.8;margin:11px 2px 0}.quick{display:flex;flex-wrap:wrap;gap:8px}.quick button{background:#10263a;border:1px solid var(--line);color:#d9efff;border-radius:20px;padding:8px 12px;cursor:pointer;font:inherit;font-size:13px}.settings{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13px}.settings label{display:flex;gap:6px;align-items:center}.settings select{background:#081522;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit;max-width:100%}.foot{text-align:center;color:#71879d;font-size:12px;padding:10px}.typing{opacity:.75}.install{display:none;margin:12px auto 0;padding:10px 18px}.install.visible{display:block}
 </style>
 </head>
 <body>
@@ -19,133 +24,29 @@ main{width:min(100%,650px)}header{text-align:center;padding:16px 0 22px}.orb{wid
 <h1>SAFLOUH</h1>
 <p>مساعدك الشخصي الذكي — يفهم العربية واللهجة التونسية</p>
 <div class="status"><span class="dot"></span><span id="status">جاهز للعمل</span></div>
+<button class="install" id="install" type="button">تثبيت سفلوح على الهاتف</button>
 </header>
+<section class="panel"><div class="messages" id="messages" aria-live="polite"><div class="msg bot">مرحباً! أنا SAFLOUH. اكتب لي أو اضغط على الميكروفون وتحدث معي. سأجيبك بالعربية.</div></div></section>
 <section class="panel">
-<div class="messages" id="messages" aria-live="polite">
-<div class="msg bot">مرحباً! أنا SAFLOUH. اكتب لي أو اضغط على الميكروفون وتحدث معي. سأجيبك بالعربية.</div>
-</div>
-</section>
-<section class="panel">
-<div class="controls">
-<button class="mic" id="mic" aria-label="ابدأ التحدث" title="تحدث">🎙</button>
-<input id="input" type="text" placeholder="اكتب رسالتك هنا..." autocomplete="off" maxlength="4000">
-<button class="send" id="send">إرسال</button>
-</div>
+<div class="controls"><button class="mic" id="mic" aria-label="ابدأ التحدث" title="تحدث">🎙</button><input id="input" type="text" placeholder="اكتب رسالتك هنا..." autocomplete="off" maxlength="4000"><button class="send" id="send">إرسال</button></div>
 <p class="hint" id="hint">اضغط على الميكروفون واسمح باستخدامه. يتطلب التعرف الصوتي متصفحاً يدعمه واتصالاً بالإنترنت في بعض الأجهزة.</p>
 </section>
-<section class="panel">
-<div class="settings">
-<label><input type="checkbox" id="voiceReply" checked> الرد الصوتي</label>
-<label for="voiceRate">سرعة الصوت</label>
-<select id="voiceRate"><option value="0.9">هادئ</option><option value="1" selected>طبيعي</option><option value="1.15">سريع</option></select>
-</div>
-</section>
-<section class="panel">
-<strong>جرّب أن تقول:</strong>
-<div class="quick" style="margin-top:12px">
-<button data-command="السلام عليكم">السلام عليكم</button>
-<button data-command="عرّف بنفسك">من أنت؟</button>
-<button data-command="ساعدني في تنظيم يومي">نظّم يومي</button>
-<button data-command="احك لي نكتة تونسية">نكتة تونسية</button>
-</div>
-</section>
-<div class="foot">SAFLOUH AI v0.2 · مساعدك الشخصي</div>
+<section class="panel"><div class="settings"><label><input type="checkbox" id="voiceReply" checked> الرد الصوتي</label><label for="voiceRate">سرعة الصوت</label><select id="voiceRate"><option value="0.9">هادئ</option><option value="1" selected>طبيعي</option><option value="1.15">سريع</option></select></div></section>
+<section class="panel"><strong>جرّب أن تقول:</strong><div class="quick" style="margin-top:12px"><button data-command="السلام عليكم">السلام عليكم</button><button data-command="عرّف بنفسك">من أنت؟</button><button data-command="ساعدني في تنظيم يومي">نظّم يومي</button><button data-command="احك لي نكتة تونسية">نكتة تونسية</button></div></section>
+<div class="foot">SAFLOUH AI · مساعدك الشخصي</div>
 </main>
 <script>
-const messagesEl=document.getElementById("messages");
-const input=document.getElementById("input");
-const statusEl=document.getElementById("status");
-const mic=document.getElementById("mic");
-const sendButton=document.getElementById("send");
-const voiceReply=document.getElementById("voiceReply");
-const voiceRate=document.getElementById("voiceRate");
-const history=[];
+const messagesEl=document.getElementById("messages"),input=document.getElementById("input"),statusEl=document.getElementById("status"),mic=document.getElementById("mic"),sendButton=document.getElementById("send"),voiceReply=document.getElementById("voiceReply"),voiceRate=document.getElementById("voiceRate"),history=[];
 let busy=false;
-function addMessage(text,who){
-  const el=document.createElement("div");
-  el.className="msg "+who;
-  el.textContent=text;
-  messagesEl.appendChild(el);
-  messagesEl.scrollTop=messagesEl.scrollHeight;
-  return el;
-}
-function speak(text){
-  if(!voiceReply.checked || !("speechSynthesis" in window))return;
-  window.speechSynthesis.cancel();
-  const utterance=new SpeechSynthesisUtterance(text);
-  utterance.lang="ar-TN";
-  utterance.rate=Number(voiceRate.value);
-  const voices=window.speechSynthesis.getVoices();
-  const arabicVoice=voices.find(v=>v.lang && v.lang.toLowerCase().startsWith("ar"));
-  if(arabicVoice)utterance.voice=arabicVoice;
-  window.speechSynthesis.speak(utterance);
-}
-async function send(){
-  const text=input.value.trim();
-  if(!text || busy)return;
-  addMessage(text,"user");
-  input.value="";
-  history.push({role:"user",content:text});
-  busy=true;sendButton.disabled=true;statusEl.textContent="أفكر في إجابتك...";
-  const typing=addMessage("لحظة، أفكر...","bot typing");
-  try{
-    const response=await fetch("/api/chat",{
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({messages:history.slice(-20)})
-    });
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error || "تعذر الاتصال بالخادم.");
-    const answer=String(data.answer || "").trim();
-    if(!answer)throw new Error("وصل رد فارغ. حاول مرة أخرى.");
-    typing.remove();
-    addMessage(answer,"bot");
-    history.push({role:"assistant",content:answer});
-    if(history.length>20)history.splice(0,history.length-20);
-    speak(answer);
-    statusEl.textContent="متصل وجاهز";
-  }catch(error){
-    typing.remove();
-    const message=error.message || "حدث خطأ غير متوقع.";
-    addMessage("تعذر الحصول على إجابة: "+message,"bot");
-    history.pop();
-    statusEl.textContent="تحقق من إعداد الخادم";
-  }finally{
-    busy=false;sendButton.disabled=false;input.focus();
-  }
-}
-sendButton.addEventListener("click",send);
-input.addEventListener("keydown",e=>{if(e.key==="Enter")send()});
-document.querySelectorAll("[data-command]").forEach(button=>{
-  button.addEventListener("click",()=>{input.value=button.dataset.command;send()});
-});
-const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(SpeechRecognition){
-  const recognition=new SpeechRecognition();
-  recognition.lang="ar-TN";
-  recognition.interimResults=false;
-  recognition.maxAlternatives=1;
-  recognition.onstart=()=>{mic.classList.add("listening");statusEl.textContent="أستمع إليك الآن..."};
-  recognition.onend=()=>{mic.classList.remove("listening");if(!busy)statusEl.textContent="جاهز للعمل"};
-  recognition.onerror=event=>{
-    mic.classList.remove("listening");
-    statusEl.textContent=event.error==="not-allowed"?"اسمح باستخدام الميكروفون":"تعذر التقاط الصوت";
-  };
-  recognition.onresult=event=>{
-    const transcript=event.results[0][0].transcript;
-    input.value=transcript;
-    send();
-  };
-  mic.addEventListener("click",()=>{
-    try{recognition.start()}catch(error){statusEl.textContent="انتظر قليلاً ثم حاول مجدداً"}
-  });
-}else{
-  mic.disabled=true;
-  mic.title="التعرف الصوتي غير مدعوم في هذا المتصفح";
-  statusEl.textContent="التعرف الصوتي غير مدعوم";
-  document.getElementById("hint").textContent="يمكنك استخدام الكتابة والرد الصوتي. جرّب فتح الموقع في Chrome وتأكد من السماح بالميكروفون.";
-}
-if("speechSynthesis" in window)window.speechSynthesis.getVoices();
+function addMessage(text,who){const el=document.createElement("div");el.className="msg "+who;el.textContent=text;messagesEl.appendChild(el);messagesEl.scrollTop=messagesEl.scrollHeight;return el}
+function speak(text){if(!voiceReply.checked||!("speechSynthesis"in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="ar-TN";u.rate=Number(voiceRate.value);const v=window.speechSynthesis.getVoices().find(x=>x.lang&&x.lang.toLowerCase().startsWith("ar"));if(v)u.voice=v;window.speechSynthesis.speak(u)}
+async function send(){const text=input.value.trim();if(!text||busy)return;addMessage(text,"user");input.value="";history.push({role:"user",content:text});busy=true;sendButton.disabled=true;statusEl.textContent="أفكر في إجابتك...";const typing=addMessage("لحظة، أفكر...","bot typing");try{const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20)})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"تعذر الاتصال بالخادم.");const answer=String(d.answer||"").trim();if(!answer)throw new Error("وصل رد فارغ. حاول مرة أخرى.");typing.remove();addMessage(answer,"bot");history.push({role:"assistant",content:answer});if(history.length>20)history.splice(0,history.length-20);speak(answer);statusEl.textContent="متصل وجاهز"}catch(e){typing.remove();addMessage("تعذر الحصول على إجابة: "+(e.message||"حدث خطأ غير متوقع."),"bot");history.pop();statusEl.textContent="تحقق من إعداد الخادم"}finally{busy=false;sendButton.disabled=false;input.focus()}}
+sendButton.addEventListener("click",send);input.addEventListener("keydown",e=>{if(e.key==="Enter")send()});document.querySelectorAll("[data-command]").forEach(b=>b.addEventListener("click",()=>{input.value=b.dataset.command;send()}));
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){const rec=new SR();rec.lang="ar-TN";rec.interimResults=false;rec.maxAlternatives=1;rec.onstart=()=>{mic.classList.add("listening");statusEl.textContent="أستمع إليك الآن..."};rec.onend=()=>{mic.classList.remove("listening");if(!busy)statusEl.textContent="جاهز للعمل"};rec.onerror=e=>{mic.classList.remove("listening");statusEl.textContent=e.error==="not-allowed"?"اسمح باستخدام الميكروفون":"تعذر التقاط الصوت"};rec.onresult=e=>{input.value=e.results[0][0].transcript;send()};mic.addEventListener("click",()=>{try{rec.start()}catch(e){statusEl.textContent="انتظر قليلاً ثم حاول مجدداً"}})}else{mic.disabled=true;mic.title="التعرف الصوتي غير مدعوم";statusEl.textContent="التعرف الصوتي غير مدعوم";document.getElementById("hint").textContent="يمكنك استخدام الكتابة والرد الصوتي. جرّب Chrome وتأكد من السماح بالميكروفون."}
+if("speechSynthesis"in window)window.speechSynthesis.getVoices();
+let installPrompt;const installButton=document.getElementById("install");window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;installButton.classList.add("visible")});installButton.addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installButton.classList.remove("visible")});window.addEventListener("appinstalled",()=>{installButton.classList.remove("visible");statusEl.textContent="تم تثبيت سفلوح على هاتفك"});
+if("serviceWorker"in navigator&&location.protocol==="https:"){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(e=>console.warn("Service worker registration failed",e)))}
 </script>
 </body>
 </html>
