@@ -3,24 +3,46 @@ package com.saflouh.ai
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.PowerManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import java.util.concurrent.Executors
 
+/**
+ * Explicitly enabled, user-visible microphone foreground service.
+ * It listens for "يا سفلوح", captures the next utterance, calls the SAFLOUH
+ * server directly, and speaks the answer without depending on MainActivity/WebView.
+ */
 class WakeWordService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private var assistantName: String = "سفلوح"
     private var restarting = false
+    private var awaitingCommand = false
+    private var processingCommand = false
+    private var continueAwaitingAfterSpeech = false
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var wakeLock: PowerManager.WakeLock? = null
+    private val network = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
         super.onCreate()
         createChannel()
+        initializeSpeechOutput()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -30,11 +52,22 @@ class WakeWordService : Service() {
         }
         assistantName = intent?.getStringExtra(EXTRA_NAME)?.trim()?.take(24)?.ifBlank { "سفلوح" } ?: assistantName
         startForeground(NOTIFICATION_ID, buildNotification())
+        acquireWakeLock()
         beginRecognition()
         return START_STICKY
     }
 
+    private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val manager = getSystemService(PowerManager::class.java)
+        wakeLock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SAFLOUH:BackgroundVoice").apply {
+            setReferenceCounted(false)
+            runCatching { acquire() }
+        }
+    }
+
     private fun beginRecognition() {
+        if (processingCommand) return
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             broadcastStatus("خدمة التعرف الصوتي غير متاحة على هذا الهاتف")
             stopSelf()
@@ -42,7 +75,9 @@ class WakeWordService : Service() {
         }
         if (recognizer == null) recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         recognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { broadcastStatus("أستمع لاسم $assistantName") }
+            override fun onReadyForSpeech(params: Bundle?) {
+                broadcastStatus(if (awaitingCommand) "أنا أستمع إلى أمرك الآن" else "سفلوح في وضع الاستعداد")
+            }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
@@ -50,23 +85,39 @@ class WakeWordService : Service() {
             override fun onError(error: Int) { scheduleRestart() }
             override fun onResults(results: Bundle?) {
                 val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
-                val normalized = heard.lowercase(Locale.ROOT)
-                val name = assistantName.lowercase(Locale.ROOT)
-                val index = normalized.indexOf(name)
-                if (index >= 0) {
-                    val command = heard.substring((index + assistantName.length).coerceAtMost(heard.length))
-                        .trimStart(' ', '،', ',', ':', '؛')
-                    if (command.isNotBlank()) {
-                        sendBroadcast(Intent(ACTION_COMMAND).setPackage(packageName).putExtra(EXTRA_COMMAND, command))
-                    } else {
-                        broadcastStatus("نعم، أنا أستمع إليك")
-                    }
+                if (heard.isBlank()) {
+                    scheduleRestart()
+                    return
                 }
+
+                val normalized = normalizeArabic(heard)
+                val wakePhrases = listOf("يا سفلوح", "سفلوح", "يا سفلوه", "سفلوه")
+                val phrase = wakePhrases.firstOrNull { normalized.contains(it) }
+
+                if (awaitingCommand && phrase == null) {
+                    awaitingCommand = false
+                    answerUser(heard)
+                    return
+                }
+
+                if (phrase != null) {
+                    val command = removeWakePhrase(heard)
+                    if (command.isNotBlank()) {
+                        awaitingCommand = false
+                        answerUser(command)
+                    } else {
+                        awaitingCommand = true
+                        speakPrompt("نعم، تفضل. أنا أسمعك.")
+                    }
+                    return
+                }
+
                 scheduleRestart()
             }
             override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
+
         val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-TN")
@@ -77,21 +128,146 @@ class WakeWordService : Service() {
         runCatching { recognizer?.startListening(request) }.onFailure { scheduleRestart() }
     }
 
+    private fun normalizeArabic(value: String): String {
+        return value.lowercase(Locale.ROOT)
+            .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+            .replace('ى', 'ي')
+            .replace(Regex("[ًٌٍَُِّْـ]"), "")
+            .replace(Regex("[،,:؛.!؟]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    private fun removeWakePhrase(value: String): String {
+        val patterns = listOf("يا سفلوح", "سفلوح", "يا سفلوه", "سفلوه")
+        val normalized = normalizeArabic(value)
+        val found = patterns.firstOrNull { normalized.contains(it) } ?: return ""
+        val at = normalized.indexOf(found)
+        // The supported wake phrase has the same practical character positions in the
+        // original utterance for common Arabic recognizer output; remove it safely.
+        val originalAt = value.indexOf(found, ignoreCase = true)
+        if (originalAt >= 0) return (value.substring(0, originalAt) + " " + value.substring(originalAt + found.length)).trim()
+        return value.substring((at + found.length).coerceAtMost(value.length)).trim()
+    }
+
+    private fun answerUser(command: String) {
+        processingCommand = true
+        awaitingCommand = false
+        broadcastStatus("أفكر في إجابتك...")
+        network.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(CHAT_ENDPOINT).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 15000
+                    readTimeout = 45000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Accept", "application/json")
+                }
+                val messages = JSONArray().put(JSONObject().put("role", "user").put("content", command.take(4000)))
+                val payload = JSONObject().put("messages", messages).toString()
+                connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val data = JSONObject(body.ifBlank { "{}" })
+                if (code !in 200..299) throw IllegalStateException(data.optString("error", "تعذر الاتصال بخدمة سفلوح"))
+                val answer = data.optString("answer").trim()
+                if (answer.isBlank()) throw IllegalStateException("لم يصل رد من سفلوح")
+                runOnMain { speakReply(answer) }
+            } catch (error: Exception) {
+                val message = error.message?.take(180) ?: "تعذر الحصول على إجابة الآن"
+                runOnMain { speakReply("عذراً، $message") }
+            } finally {
+                connection?.disconnect()
+            }
+        }
+    }
+
+    private fun initializeSpeechOutput() {
+        tts = TextToSpeech(this) { result ->
+            ttsReady = result == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                val engine = tts
+                val language = engine?.setLanguage(Locale("ar")) ?: TextToSpeech.LANG_MISSING_DATA
+                ttsReady = language >= TextToSpeech.LANG_AVAILABLE
+                engine?.setSpeechRate(0.94f)
+                engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {
+                        broadcastStatus("سفلوح يتحدث إليك")
+                    }
+                    override fun onDone(utteranceId: String?) {
+                        runOnMain {
+                            processingCommand = false
+                            if (!continueAwaitingAfterSpeech) awaitingCommand = false
+                            continueAwaitingAfterSpeech = false
+                            scheduleRestart()
+                        }
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        runOnMain {
+                            processingCommand = false
+                            scheduleRestart()
+                        }
+                    }
+                })
+            }
+        }
+    }
+
+    private fun speakPrompt(message: String) {
+        processingCommand = true
+        continueAwaitingAfterSpeech = true
+        speakReply(message)
+    }
+
+    private fun speakReply(message: String) {
+        if (!ttsReady || tts == null) {
+            broadcastStatus("وصل رد سفلوح، لكن محرك النطق العربي غير جاهز")
+            processingCommand = false
+            scheduleRestart()
+            return
+        }
+        val result = tts?.speak(message.take(3500), TextToSpeech.QUEUE_FLUSH, null, "saflouh_background_reply")
+        if (result == TextToSpeech.ERROR) {
+            processingCommand = false
+            broadcastStatus("تعذر تشغيل الرد الصوتي")
+            scheduleRestart()
+        }
+    }
+
     private fun scheduleRestart() {
-        if (restarting) return
+        if (restarting || processingCommand) return
         restarting = true
         android.os.Handler(mainLooper).postDelayed({
             restarting = false
-            if (recognizer != null) beginRecognition()
-        }, 900)
+            if (recognizer != null && !processingCommand) beginRecognition()
+        }, 850)
+    }
+
+    private fun runOnMain(action: () -> Unit) {
+        android.os.Handler(mainLooper).post(action)
     }
 
     private fun buildNotification(): Notification {
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+        val stopIntent = Intent(this, WakeWordService::class.java).apply { action = ACTION_STOP }
+        val stopPendingIntent = PendingIntent.getService(
+            this, 7712, stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
         return builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("SAFLOUH AI — الاستماع الصوتي")
-            .setContentText("يستمع لاسم $assistantName. أوقفه من إعدادات التطبيق.")
+            .setContentText("سفلوح ينتظر عبارة «يا سفلوح»")
             .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, "إيقاف الاستماع", stopPendingIntent).build())
             .build()
     }
 
@@ -107,9 +283,16 @@ class WakeWordService : Service() {
     }
 
     override fun onDestroy() {
-        recognizer?.cancel()
-        recognizer?.destroy()
+        runCatching { recognizer?.cancel() }
+        runCatching { recognizer?.destroy() }
         recognizer = null
+        runCatching { tts?.stop() }
+        runCatching { tts?.shutdown() }
+        tts = null
+        ttsReady = false
+        network.shutdownNow()
+        wakeLock?.let { lock -> if (lock.isHeld) runCatching { lock.release() } }
+        wakeLock = null
         broadcastStatus("تم إيقاف الاستماع الصوتي")
         super.onDestroy()
     }
@@ -124,6 +307,7 @@ class WakeWordService : Service() {
         const val EXTRA_NAME = "assistant_name"
         const val EXTRA_COMMAND = "voice_command"
         const val EXTRA_STATUS = "voice_status"
+        private const val CHAT_ENDPOINT = "https://saflouh-ai.onrender.com/api/chat"
         private const val CHANNEL_ID = "saflouh_voice"
         private const val NOTIFICATION_ID = 7711
     }
