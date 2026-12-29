@@ -33,6 +33,7 @@ class WakeWordService : Service() {
     private var restarting = false
     private var awaitingCommand = false
     private var processingCommand = false
+    private var continueAwaitingAfterSpeech = false
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var wakeLock: PowerManager.WakeLock? = null
@@ -199,7 +200,8 @@ class WakeWordService : Service() {
                     override fun onDone(utteranceId: String?) {
                         runOnMain {
                             processingCommand = false
-                            awaitingCommand = false
+                            if (!continueAwaitingAfterSpeech) awaitingCommand = false
+                            continueAwaitingAfterSpeech = false
                             scheduleRestart()
                         }
                     }
@@ -217,6 +219,7 @@ class WakeWordService : Service() {
 
     private fun speakPrompt(message: String) {
         processingCommand = true
+        continueAwaitingAfterSpeech = true
         speakReply(message)
     }
 
