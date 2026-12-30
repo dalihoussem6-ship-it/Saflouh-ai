@@ -190,6 +190,13 @@ class MainActivity : Activity() {
             getSharedPreferences("saflouh_session", MODE_PRIVATE).edit()
                 .putString("access_token", token.take(5000)).apply()
         }
+        @JavascriptInterface fun setConversationId(id: String) {
+            val safeId = id.trim().take(80)
+            if (safeId.matches(Regex("[a-zA-Z0-9_-]{8,80}"))) {
+                getSharedPreferences("saflouh_session", MODE_PRIVATE).edit()
+                    .putString("conversation_id", safeId).apply()
+            }
+        }
         @JavascriptInterface fun stopWake() { stopService(Intent(this@MainActivity, WakeWordService::class.java)) }
         @JavascriptInterface fun startListening() {
             runOnUiThread {
