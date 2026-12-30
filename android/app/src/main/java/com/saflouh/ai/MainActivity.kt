@@ -186,9 +186,10 @@ class MainActivity : Activity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
             }
         }
-        @JavascriptInterface fun setAccessToken(token: String) {
+        @JavascriptInterface fun setAuthTokens(accessToken: String, refreshToken: String) {
             getSharedPreferences("saflouh_session", MODE_PRIVATE).edit()
-                .putString("access_token", token.take(5000)).apply()
+                .putString("access_token", accessToken.take(5000))
+                .putString("refresh_token", refreshToken.take(5000)).apply()
         }
         @JavascriptInterface fun setConversationId(id: String) {
             val safeId = id.trim().take(80)
