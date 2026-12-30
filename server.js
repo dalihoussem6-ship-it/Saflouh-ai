@@ -2,6 +2,9 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import chatHandler from "./api/chat.js";
+import healthHandler from "./api/health.js";
+import authHandler from "./api/auth.js";
+import conversationsHandler from "./api/conversations.js";
 
 const transcriptionRequests = new Map();
 
@@ -13,6 +16,9 @@ app.set("trust proxy", 1);
 app.use(express.json({ limit: "100kb" }));
 app.use(express.static(here));
 
+app.get("/api/health", (req, res) => healthHandler(req, res));
+app.post("/api/auth", (req, res) => authHandler(req, res));
+app.get("/api/conversations", (req, res) => conversationsHandler(req, res));
 app.post("/api/chat", (req, res) => chatHandler(req, res));
 
 app.post("/api/transcribe", express.raw({ type: "*/*", limit: "25mb" }), async (req, res) => {

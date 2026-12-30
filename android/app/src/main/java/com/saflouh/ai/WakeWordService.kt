@@ -20,6 +20,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.Executors
 
 /**
@@ -164,12 +165,35 @@ class WakeWordService : Service() {
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
+                    val accessToken = getSharedPreferences("saflouh_session", MODE_PRIVATE).getString("access_token", null)
+                    if (!accessToken.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $accessToken")
                 }
+                val preferences = getSharedPreferences("saflouh_session", MODE_PRIVATE)
+                val conversationId = preferences.getString("conversation_id", null) ?: UUID.randomUUID().toString().also { preferences.edit().putString("conversation_id", it).apply() }
                 val messages = JSONArray().put(JSONObject().put("role", "user").put("content", command.take(4000)))
-                val payload = JSONObject().put("messages", messages).toString()
+                val payload = JSONObject().put("conversationId", conversationId).put("messages", messages).toString()
                 connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                val code = connection.responseCode
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                var code = connection.responseCode
+                if (code == 401) {
+                    connection.disconnect()
+                    connection = null
+                    val refreshedToken = refreshAccessToken()
+                    if (!refreshedToken.isNullOrBlank()) {
+                        connection = (URL(CHAT_ENDPOINT).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 15000
+                            readTimeout = 45000
+                            doOutput = true
+                            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                            setRequestProperty("Accept", "application/json")
+                            setRequestProperty("Authorization", "Bearer $refreshedToken")
+                        }
+                        connection!!.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                        code = connection.responseCode
+                    }
+                }
+                val activeConnection = connection ?: throw IllegalStateException("تعذر الاتصال بخدمة سفلوح")
+                val stream = if (code in 200..299) activeConnection.inputStream else activeConnection.errorStream
                 val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 val data = JSONObject(body.ifBlank { "{}" })
                 if (code !in 200..299) throw IllegalStateException(data.optString("error", "تعذر الاتصال بخدمة سفلوح"))
@@ -182,6 +206,35 @@ class WakeWordService : Service() {
             } finally {
                 connection?.disconnect()
             }
+        }
+    }
+
+    private fun refreshAccessToken(): String? {
+        val preferences = getSharedPreferences("saflouh_session", MODE_PRIVATE)
+        val refreshToken = preferences.getString("refresh_token", null) ?: return null
+        var refreshConnection: HttpURLConnection? = null
+        return try {
+            refreshConnection = (URL(AUTH_ENDPOINT).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 12000
+                readTimeout = 15000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            val body = JSONObject().put("action", "refresh").put("refreshToken", refreshToken).toString()
+            refreshConnection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            if (refreshConnection.responseCode !in 200..299) return null
+            val response = refreshConnection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val session = JSONObject(response).optJSONObject("session") ?: return null
+            val access = session.optString("accessToken")
+            val nextRefresh = session.optString("refreshToken")
+            if (access.isBlank() || nextRefresh.isBlank()) return null
+            preferences.edit().putString("access_token", access).putString("refresh_token", nextRefresh).apply()
+            access
+        } catch (_: Exception) {
+            null
+        } finally {
+            refreshConnection?.disconnect()
         }
     }
 
@@ -308,6 +361,7 @@ class WakeWordService : Service() {
         const val EXTRA_COMMAND = "voice_command"
         const val EXTRA_STATUS = "voice_status"
         private const val CHAT_ENDPOINT = "https://saflouh-ai.onrender.com/api/chat"
+        private const val AUTH_ENDPOINT = "https://saflouh-ai.onrender.com/api/auth"
         private const val CHANNEL_ID = "saflouh_voice"
         private const val NOTIFICATION_ID = 7711
     }

@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { authenticateRequest, supabaseEnabled } from "../lib/supabase.js";
+
 const requestCounts = new Map();
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 20;
@@ -115,18 +118,45 @@ export default async function handler(req, res) {
   else requestCounts.set(ip, { ...previous, count: previous.count + 1 });
 
   const body = req.body || {};
+  const suppliedConversationId = body.conversationId == null ? "" : String(body.conversationId);
+  if (suppliedConversationId && !/^[a-zA-Z0-9_-]{8,80}$/.test(suppliedConversationId)) {
+    return res.status(400).json({ error: "معرّف المحادثة غير صالح." });
+  }
+  const conversationId = suppliedConversationId || randomUUID();
   const rawMessages = Array.isArray(body.messages) ? body.messages : [];
   if (!rawMessages.length || rawMessages.length > MAX_MESSAGES) {
     return res.status(400).json({ error: "أرسل من 1 إلى 20 رسالة." });
   }
 
-  const messages = rawMessages.map(item => ({
+  let messages = rawMessages.map(item => ({
     role: item?.role === "assistant" ? "assistant" : "user",
     content: String(item?.content || "").trim().slice(0, MAX_MESSAGE_LENGTH)
   })).filter(item => item.content);
 
   if (!messages.length || messages[messages.length - 1].role !== "user") {
     return res.status(400).json({ error: "الرسالة الأخيرة يجب أن تكون من المستخدم." });
+  }
+
+  let authenticated = null;
+  if (supabaseEnabled()) {
+    authenticated = await authenticateRequest(req);
+    if (authenticated.error) return res.status(authenticated.status).json({ error: authenticated.error });
+    // Android voice sends one utterance at a time. Restore its account-scoped
+    // history so native voice and browser chat share the same conversation context.
+    if (messages.length === 1) {
+      const { data: previousConversation, error: readError } = await authenticated.client
+        .from("conversations")
+        .select("messages")
+        .eq("user_id", authenticated.user.id)
+        .eq("id", conversationId)
+        .maybeSingle();
+      if (readError) {
+        console.error("Conversation context read failed:", readError.message);
+        return res.status(503).json({ error: "تعذر تحميل سياق المحادثة من الذاكرة." });
+      }
+      const previousMessages = Array.isArray(previousConversation?.messages) ? previousConversation.messages : [];
+      messages = [...previousMessages, ...messages].slice(-MAX_MESSAGES);
+    }
   }
 
   const requestedProvider = String(process.env.SAFLOUH_PRIMARY_PROVIDER || "groq").toLowerCase();
@@ -169,7 +199,22 @@ export default async function handler(req, res) {
       }
     }
 
+    if (authenticated) {
+      const storedMessages = [...messages, { role: "assistant", content: answer }].slice(-40);
+      const { error: saveError } = await authenticated.client.from("conversations").upsert({
+        user_id: authenticated.user.id,
+        id: conversationId,
+        messages: storedMessages,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id,id" });
+      if (saveError) {
+        console.error("Conversation save failed:", saveError.message);
+        return res.status(503).json({ error: "وصلت الإجابة، لكن تعذر حفظ المحادثة. تحقق من إعداد قاعدة البيانات." });
+      }
+    }
+
     return res.status(200).json({
+      conversationId,
       answer,
       providers: { primary: activePrimary.name, reviewer }
     });
