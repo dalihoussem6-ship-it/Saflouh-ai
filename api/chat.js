@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { authenticateRequest, supabaseEnabled } from "../lib/supabase.js";
+import { createRateLimiter } from "../lib/rate-limit.js";
 
-const requestCounts = new Map();
-const WINDOW_MS = 60_000;
-const MAX_REQUESTS = 20;
+const chatRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 20, maxKeys: 5_000 });
 const MAX_MESSAGES = 20;
 const MAX_MESSAGE_LENGTH = 4_000;
 
@@ -109,13 +108,11 @@ export default async function handler(req, res) {
 
   const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown")
     .split(",")[0].trim();
-  const now = Date.now();
-  const previous = requestCounts.get(ip);
-  if (previous && now - previous.startedAt < WINDOW_MS && previous.count >= MAX_REQUESTS) {
+  const rate = chatRateLimiter.consume(ip);
+  if (!rate.allowed) {
+    res.setHeader("Retry-After", String(rate.retryAfterSeconds));
     return res.status(429).json({ error: "طلبات كثيرة خلال وقت قصير. انتظر دقيقة ثم حاول مجدداً." });
   }
-  if (!previous || now - previous.startedAt >= WINDOW_MS) requestCounts.set(ip, { startedAt: now, count: 1 });
-  else requestCounts.set(ip, { ...previous, count: previous.count + 1 });
 
   const body = req.body || {};
   const suppliedConversationId = body.conversationId == null ? "" : String(body.conversationId);
