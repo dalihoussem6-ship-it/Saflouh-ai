@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 const requestCounts = new Map();
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 20;
@@ -119,7 +121,7 @@ export default async function handler(req, res) {
   if (suppliedConversationId && !/^[a-zA-Z0-9_-]{8,80}$/.test(suppliedConversationId)) {
     return res.status(400).json({ error: "معرّف المحادثة غير صالح." });
   }
-  const conversationId = suppliedConversationId || crypto.randomUUID();
+  const conversationId = suppliedConversationId || randomUUID();
   const rawMessages = Array.isArray(body.messages) ? body.messages : [];
   if (!rawMessages.length || rawMessages.length > MAX_MESSAGES) {
     return res.status(400).json({ error: "أرسل من 1 إلى 20 رسالة." });
