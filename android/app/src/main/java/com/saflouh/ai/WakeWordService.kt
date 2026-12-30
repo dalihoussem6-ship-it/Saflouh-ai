@@ -165,6 +165,8 @@ class WakeWordService : Service() {
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
+                    val accessToken = getSharedPreferences("saflouh_session", MODE_PRIVATE).getString("access_token", null)
+                    if (!accessToken.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $accessToken")
                 }
                 val preferences = getSharedPreferences("saflouh_session", MODE_PRIVATE)
                 val conversationId = preferences.getString("conversation_id", null) ?: UUID.randomUUID().toString().also { preferences.edit().putString("conversation_id", it).apply() }
