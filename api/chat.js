@@ -115,6 +115,11 @@ export default async function handler(req, res) {
   else requestCounts.set(ip, { ...previous, count: previous.count + 1 });
 
   const body = req.body || {};
+  const suppliedConversationId = body.conversationId == null ? "" : String(body.conversationId);
+  if (suppliedConversationId && !/^[a-zA-Z0-9_-]{8,80}$/.test(suppliedConversationId)) {
+    return res.status(400).json({ error: "معرّف المحادثة غير صالح." });
+  }
+  const conversationId = suppliedConversationId || crypto.randomUUID();
   const rawMessages = Array.isArray(body.messages) ? body.messages : [];
   if (!rawMessages.length || rawMessages.length > MAX_MESSAGES) {
     return res.status(400).json({ error: "أرسل من 1 إلى 20 رسالة." });
@@ -170,6 +175,7 @@ export default async function handler(req, res) {
     }
 
     return res.status(200).json({
+      conversationId,
       answer,
       providers: { primary: activePrimary.name, reviewer }
     });
