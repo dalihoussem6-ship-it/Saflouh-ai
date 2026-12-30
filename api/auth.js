@@ -22,7 +22,25 @@ export default async function authHandler(req, res) {
   const password = String(body.password || "");
   try {
     let result;
-    if (action === "signup") {
+    if (action === "google-url") {
+      const redirectTo = process.env.APP_URL || "https://saflouh-ai.onrender.com";
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo, skipBrowserRedirect: true }
+      });
+      if (error || !data?.url) return res.status(400).json({ error: "تعذر بدء Google. تأكد من تفعيل مزوّد Google في Supabase." });
+      return res.status(200).json({ url: data.url });
+    } else if (action === "google-session") {
+      const accessToken = String(body.accessToken || "");
+      const refreshToken = String(body.refreshToken || "");
+      if (!accessToken || !refreshToken) return res.status(400).json({ error: "لم تصل بيانات جلسة Google كاملة." });
+      const { data, error } = await supabase.auth.getUser(accessToken);
+      if (error || !data?.user?.id) return res.status(401).json({ error: "تعذر التحقق من جلسة Google. حاول مجدداً." });
+      return res.status(200).json({
+        user: { id: data.user.id, email: data.user.email },
+        session: { accessToken, refreshToken, expiresAt: Number(body.expiresAt) || Math.floor(Date.now() / 1000) + 3600 }
+      });
+    } else if (action === "signup") {
       if (!email || password.length < 10) return res.status(400).json({ error: "أدخل بريداً إلكترونياً صحيحاً وكلمة مرور من 10 أحرف على الأقل." });
       result = await supabase.auth.signUp({ email, password });
     } else if (action === "login") {

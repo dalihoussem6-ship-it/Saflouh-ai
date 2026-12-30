@@ -20,7 +20,20 @@ The migration enables RLS, removes access for the anonymous role, and restricts 
 
 In **Authentication > Providers**, enable Email. For the first test, keep email confirmation enabled and configure the allowed redirect/site URL for the deployed SAFLOUH website. Users must confirm their email before password sign-in when confirmation is enabled.
 
-## 4. Add server environment variables
+## 4. Enable Google sign-in
+
+1. In Google Cloud Console, create an OAuth Client ID with application type **Web application**.
+2. Add this exact Authorized redirect URI to the Google OAuth client:
+   `https://vugezmjtircxxcctcdhn.supabase.co/auth/v1/callback`
+3. In Supabase, open **Authentication > Providers > Google**, enable Google, and paste the Google Client ID and Client Secret. Save.
+4. In Supabase **Authentication > URL Configuration**, set the Site URL to:
+   `https://saflouh-ai.onrender.com`
+   Add `https://saflouh-ai.onrender.com/**` to the Redirect URLs allow list.
+5. Redeploy the Render service after saving the provider settings if needed.
+
+The app requests the Google OAuth URL on the server, validates the returned access token with Supabase Auth, and stores the resulting user session in the same account-memory flow as email sign-in. Never put the Google Client Secret in GitHub or in browser code.
+
+## 5. Add server environment variables
 
 In Render, open the SAFLOUH Web Service > Environment and add:
 
@@ -31,7 +44,7 @@ These values are used by the server-side auth client. Never place a Supabase sec
 
 Keep existing AI provider keys (such as `GROQ_API_KEY`, `OPENAI_API_KEY`, and optional `ANTHROPIC_API_KEY`) as they are. Save the environment changes and redeploy the Render service.
 
-## 5. Verify
+## 6. Verify
 
 After deployment, open `/api/health`. The response should show `capabilities.accountMemory: true`.
 
