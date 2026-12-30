@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { authenticateRequest, supabaseEnabled } from "../lib/supabase.js";
 
 const requestCounts = new Map();
 const WINDOW_MS = 60_000;
@@ -136,6 +137,12 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "الرسالة الأخيرة يجب أن تكون من المستخدم." });
   }
 
+  let authenticated = null;
+  if (supabaseEnabled()) {
+    authenticated = await authenticateRequest(req);
+    if (authenticated.error) return res.status(authenticated.status).json({ error: authenticated.error });
+  }
+
   const requestedProvider = String(process.env.SAFLOUH_PRIMARY_PROVIDER || "groq").toLowerCase();
   const primary = openAiCompatibleConfig(requestedProvider);
   if (!primary) {
@@ -173,6 +180,20 @@ export default async function handler(req, res) {
         reviewer = "Claude";
       } catch (reviewError) {
         console.warn("Claude review skipped:", reviewError?.message || reviewError);
+      }
+    }
+
+    if (authenticated) {
+      const storedMessages = [...messages, { role: "assistant", content: answer }].slice(-40);
+      const { error: saveError } = await authenticated.client.from("conversations").upsert({
+        user_id: authenticated.user.id,
+        id: conversationId,
+        messages: storedMessages,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id,id" });
+      if (saveError) {
+        console.error("Conversation save failed:", saveError.message);
+        return res.status(503).json({ error: "وصلت الإجابة، لكن تعذر حفظ المحادثة. تحقق من إعداد قاعدة البيانات." });
       }
     }
 
