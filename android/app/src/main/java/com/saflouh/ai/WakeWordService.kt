@@ -188,11 +188,12 @@ class WakeWordService : Service() {
                             setRequestProperty("Accept", "application/json")
                             setRequestProperty("Authorization", "Bearer $refreshedToken")
                         }
-                        connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                        connection!!.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                         code = connection.responseCode
                     }
                 }
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val activeConnection = connection ?: throw IllegalStateException("تعذر الاتصال بخدمة سفلوح")
+                val stream = if (code in 200..299) activeConnection.inputStream else activeConnection.errorStream
                 val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
                 val data = JSONObject(body.ifBlank { "{}" })
                 if (code !in 200..299) throw IllegalStateException(data.optString("error", "تعذر الاتصال بخدمة سفلوح"))
