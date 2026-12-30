@@ -14,7 +14,8 @@ export default function healthHandler(req, res) {
     capabilities: {
       chat: Boolean(process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY),
       transcription: Boolean(process.env.GROQ_API_KEY),
-      claudeReview: Boolean(process.env.ANTHROPIC_API_KEY)
+      claudeReview: Boolean(process.env.ANTHROPIC_API_KEY),
+      accountMemory: supabaseEnabled()
     },
     timestamp: new Date().toISOString()
   });
