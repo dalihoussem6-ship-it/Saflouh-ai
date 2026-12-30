@@ -1,3 +1,5 @@
+import { supabaseEnabled } from "../lib/supabase.js";
+
 const noStore = { "Cache-Control": "no-store" };
 
 /** Public, non-sensitive service diagnostics. Never return secrets. */
