@@ -128,7 +128,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "أرسل من 1 إلى 20 رسالة." });
   }
 
-  const messages = rawMessages.map(item => ({
+  let messages = rawMessages.map(item => ({
     role: item?.role === "assistant" ? "assistant" : "user",
     content: String(item?.content || "").trim().slice(0, MAX_MESSAGE_LENGTH)
   })).filter(item => item.content);
@@ -141,6 +141,22 @@ export default async function handler(req, res) {
   if (supabaseEnabled()) {
     authenticated = await authenticateRequest(req);
     if (authenticated.error) return res.status(authenticated.status).json({ error: authenticated.error });
+    // Android voice sends one utterance at a time. Restore its account-scoped
+    // history so native voice and browser chat share the same conversation context.
+    if (messages.length === 1) {
+      const { data: previousConversation, error: readError } = await authenticated.client
+        .from("conversations")
+        .select("messages")
+        .eq("user_id", authenticated.user.id)
+        .eq("id", conversationId)
+        .maybeSingle();
+      if (readError) {
+        console.error("Conversation context read failed:", readError.message);
+        return res.status(503).json({ error: "تعذر تحميل سياق المحادثة من الذاكرة." });
+      }
+      const previousMessages = Array.isArray(previousConversation?.messages) ? previousConversation.messages : [];
+      messages = [...previousMessages, ...messages].slice(-MAX_MESSAGES);
+    }
   }
 
   const requestedProvider = String(process.env.SAFLOUH_PRIMARY_PROVIDER || "groq").toLowerCase();
