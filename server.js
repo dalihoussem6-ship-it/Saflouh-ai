@@ -5,8 +5,9 @@ import chatHandler from "./api/chat.js";
 import healthHandler from "./api/health.js";
 import authHandler from "./api/auth.js";
 import conversationsHandler from "./api/conversations.js";
+import { createRateLimiter } from "./lib/rate-limit.js";
 
-const transcriptionRequests = new Map();
+const transcriptionRateLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 12, maxKeys: 5_000 });
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -23,11 +24,11 @@ app.post("/api/chat", (req, res) => chatHandler(req, res));
 
 app.post("/api/transcribe", express.raw({ type: "*/*", limit: "25mb" }), async (req, res) => {
   const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
-  const now = Date.now();
-  const old = transcriptionRequests.get(ip);
-  if (old && now - old.at < 60000 && old.count >= 12) return res.status(429).json({ error: "طلبات صوتية كثيرة. انتظر دقيقة ثم حاول مجدداً." });
-  if (!old || now - old.at >= 60000) transcriptionRequests.set(ip, { at: now, count: 1 });
-  else transcriptionRequests.set(ip, { at: old.at, count: old.count + 1 });
+  const rate = transcriptionRateLimiter.consume(ip);
+  if (!rate.allowed) {
+    res.setHeader("Retry-After", String(rate.retryAfterSeconds));
+    return res.status(429).json({ error: "طلبات صوتية كثيرة. انتظر دقيقة ثم حاول مجدداً." });
+  }
   if (!Buffer.isBuffer(req.body) || req.body.length < 100) return res.status(400).json({ error: "التسجيل فارغ أو قصير جداً." });
   if (!process.env.GROQ_API_KEY) return res.status(503).json({ error: "أضف GROQ_API_KEY في إعدادات Render لتفعيل تحويل الصوت." });
   const mime = String(req.headers["content-type"] || "audio/webm").split(";")[0].toLowerCase();
