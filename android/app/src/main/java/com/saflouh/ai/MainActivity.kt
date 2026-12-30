@@ -186,6 +186,10 @@ class MainActivity : Activity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
             }
         }
+        @JavascriptInterface fun setAccessToken(token: String) {
+            getSharedPreferences("saflouh_session", MODE_PRIVATE).edit()
+                .putString("access_token", token.take(5000)).apply()
+        }
         @JavascriptInterface fun stopWake() { stopService(Intent(this@MainActivity, WakeWordService::class.java)) }
         @JavascriptInterface fun startListening() {
             runOnUiThread {
