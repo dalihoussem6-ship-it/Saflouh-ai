@@ -20,6 +20,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.Executors
 
 /**
@@ -165,8 +166,10 @@ class WakeWordService : Service() {
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
                 }
+                val preferences = getSharedPreferences("saflouh_session", MODE_PRIVATE)
+                val conversationId = preferences.getString("conversation_id", null) ?: UUID.randomUUID().toString().also { preferences.edit().putString("conversation_id", it).apply() }
                 val messages = JSONArray().put(JSONObject().put("role", "user").put("content", command.take(4000)))
-                val payload = JSONObject().put("messages", messages).toString()
+                val payload = JSONObject().put("conversationId", conversationId).put("messages", messages).toString()
                 connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
